@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm, access, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, access, writeFile, cp } from 'node:fs/promises';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { once } from 'node:events';
@@ -11,12 +11,14 @@ const metadata = JSON.parse(await readFile(path.join(root,'package.json'),'utf8'
 const exe = path.join(root, 'output', `FormulaClip-v${metadata.version}-windows.exe`);
 await access(exe);
 const home = await mkdtemp(path.join(tmpdir(), 'formula-clip-exe-'));
+const isolatedExe = path.join(home, 'FormulaClip.exe');
+await cp(exe, isolatedExe);
 const env = {...process.env,FORMULA_CLIP_HOME:home,FORMULA_CLIP_PORT:'0'};
 delete env.DEEPSEEK_API_KEY;
 delete env.FORMULA_CLIP_DATA_DIR;
 let info;
 async function launch() {
-  const child = spawn(exe, ['--no-open',...(process.argv.includes('--managed-runtime') ? ['--managed-runtime'] : [])], {env,cwd:tmpdir(),windowsHide:true,stdio:'ignore'});
+  const child = spawn(isolatedExe, ['--no-open',...(process.argv.includes('--managed-runtime') ? ['--managed-runtime'] : [])], {env,cwd:tmpdir(),windowsHide:true,stdio:'ignore'});
   const [code] = await once(child,'exit');
   if(code !== 0) {
     let error=''; try{error=await readFile(path.join(home,'.runtime','launcher-error.log'),'utf8');}catch{}
