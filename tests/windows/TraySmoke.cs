@@ -23,6 +23,8 @@ internal static class TraySmoke
     private static IntPtr foreground;
     private static bool changed;
     private static bool completed;
+    private static bool refreshedSameImage;
+    private static bool copiedDifferentImage;
     private static MethodInfo hotkey = typeof(FormulaClipTray).GetMethod("HandleHotkey", BindingFlags.NonPublic | BindingFlags.Instance);
     private static MethodInfo cancel = typeof(FormulaClipTray).GetMethod("CancelCapture", BindingFlags.NonPublic | BindingFlags.Instance);
 
@@ -33,7 +35,7 @@ internal static class TraySmoke
         Application.EnableVisualStyles();
         tray = new FormulaClipTray(home, args[1], Guid.NewGuid().ToString("N"), delegate { }, delegate { }, true);
         System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 80 };
-        deadline = DateTime.UtcNow.AddSeconds(45);
+        deadline = DateTime.UtcNow.AddSeconds(60);
         timer.Tick += delegate
         {
             try { Tick(); }
@@ -45,11 +47,22 @@ internal static class TraySmoke
         return completed ? 0 : 1;
     }
 
-    private static void Image()
+    private static void Image(bool alternate = false)
     {
         using (Bitmap image = new Bitmap(160, 60))
         using (Graphics g = Graphics.FromImage(image))
-        { g.Clear(Color.White); g.DrawString("x squared", SystemFonts.DefaultFont, Brushes.Black, 15, 20); Clipboard.SetDataObject(image, true, 10, 100); }
+        { g.Clear(Color.White); g.DrawString(alternate ? "another screenshot" : "x squared", SystemFonts.DefaultFont, Brushes.Black, 15, 20); Clipboard.SetDataObject(image, true, 10, 100); }
+    }
+    private static void RefreshSameImage()
+    {
+        using (Image source = Clipboard.GetImage())
+        using (Bitmap converted = new Bitmap(source.Width, source.Height, System.Drawing.Imaging.PixelFormat.Format24bppRgb))
+        {
+            converted.SetResolution(144,144);
+            using (Graphics g = Graphics.FromImage(converted))
+            { g.Clear(Color.White); g.DrawImage(source,new Rectangle(0,0,source.Width,source.Height),0,0,source.Width,source.Height,GraphicsUnit.Pixel); }
+            Clipboard.SetDataObject(converted,true,10,100);
+        }
     }
     private static void Assert(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
     private static string Status()
@@ -108,10 +121,20 @@ internal static class TraySmoke
             typeof(FormulaClipTray).GetField("snipLaunched",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(tray,true);
             Image(); stage=4;
         }
-        else if (stage == 4 && Status() == "copied")
+        else if (stage == 4)
         {
+            if (!refreshedSameImage && Requests() == 4) { RefreshSameImage(); refreshedSameImage = true; }
+            if (Status() != "copied") return;
             Assert(Clipboard.GetText() == "$x^2$","Armed screenshot did not recognize the new image");
-            File.WriteAllText(report,new JavaScriptSerializer().Serialize(new {ok=true,registeredHotkeys=true,recognitionAndCopy=true,singleRequestForRepeatedTrigger=true,completionNoticeVisible=true,noticeDoesNotTakeFocus=true,newClipboardPreserved=true,failedRequestDoesNotOverwrite=true,cancelDoesNotSubmit=true,newScreenshotAutomaticallyRecognized=true}));
+            Assert(refreshedSameImage,"Same-image refresh regression was not exercised");
+            Image(); hotkey.Invoke(tray,new object[]{1}); stage=5;
+        }
+        else if (stage == 5)
+        {
+            if (!copiedDifferentImage && Requests() == 5) { Image(true); copiedDifferentImage = true; }
+            if (Status() != "done") return;
+            Assert(copiedDifferentImage && Clipboard.ContainsImage(),"Different screenshot was overwritten");
+            File.WriteAllText(report,new JavaScriptSerializer().Serialize(new {ok=true,registeredHotkeys=true,recognitionAndCopy=true,singleRequestForRepeatedTrigger=true,completionNoticeVisible=true,noticeDoesNotTakeFocus=true,newClipboardPreserved=true,failedRequestDoesNotOverwrite=true,cancelDoesNotSubmit=true,newScreenshotAutomaticallyRecognized=true,sameImageRefreshCopied=true,differentImagePreserved=true}));
             completed = true; tray.ExitThread();
         }
     }

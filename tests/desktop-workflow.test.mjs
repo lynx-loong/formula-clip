@@ -5,10 +5,10 @@ import { AppError } from '../lib/formula.mjs';
 
 test('desktop recognition preserves the image for preview and copies a single inline formula', async () => {
   let copied;
-  const workflow = createDesktopWorkflow({ recognize: async image => { assert.equal(image,'image-data'); return {latex:'x^2'}; }, copy: async (text,sequence) => { copied={text,sequence}; return true; } });
+  const workflow = createDesktopWorkflow({ recognize: async image => { assert.equal(image,'image-data'); return {latex:'x^2'}; }, copy: async (text,sequence,image) => { copied={text,sequence,image}; return true; } });
   assert.deepEqual(workflow.snapshot(),{revision:0,update:null});
   const result = await workflow.run('image-data', 123);
-  assert.deepEqual(copied,{text:'$x^2$',sequence:123});
+  assert.deepEqual(copied,{text:'$x^2$',sequence:123,image:'image-data'});
   assert.equal(result.copied,true);
   assert.equal(result.image,'image-data');
   assert.equal(workflow.snapshot().revision,2);

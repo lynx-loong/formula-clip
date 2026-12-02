@@ -158,7 +158,10 @@ internal sealed class FormulaClipTray : ApplicationContext
                 else
                 {
                     bool copied = result.ContainsKey("copied") && (bool)result["copied"];
-                    string message = copied ? "公式已复制，直接 Ctrl+V 粘贴。点击可查看结果。" : "公式已识别。剪贴板未改写，请点击查看并复制。";
+                    bool copyFailed = result.ContainsKey("copyFailed") && (bool)result["copyFailed"];
+                    string message = copied ? "公式已复制，直接 Ctrl+V 粘贴。点击可查看结果。"
+                        : copyFailed ? "公式已识别，但剪贴板暂时被占用。点击查看并复制。"
+                        : "检测到你复制了其他内容，已保留。点击查看并复制公式。";
                     ShowNotice(copied ? "公式已识别并复制" : "公式识别完成", message, false);
                     WriteStatus(copied ? "copied" : "done", null);
                 }
