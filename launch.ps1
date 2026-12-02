@@ -22,6 +22,20 @@ function Get-RunningApp {
     return $null
 }
 
+function Get-StartupFailure([string]$ErrorFile, [string]$OutputFile) {
+    $detail = ''
+    foreach ($file in @($ErrorFile, $OutputFile)) {
+        if (Test-Path -LiteralPath $file) {
+            $content = [IO.File]::ReadAllText($file)
+            if ($content.Trim()) { $detail += $content.Trim() + [Environment]::NewLine }
+        }
+    }
+    $detail = $detail -replace 'sk-[A-Za-z0-9_-]{10,}', '[REDACTED]'
+    if ($detail.Length -gt 1800) { $detail = $detail.Substring(0, 1800) }
+    if (-not $detail) { $detail = '后台进程提前退出，未输出错误。可以重新打开程序重试。' }
+    return $detail + [Environment]::NewLine + '诊断日志：' + $ErrorFile
+}
+
 try {
     try { $locked = $mutex.WaitOne(300000) } catch [Threading.AbandonedMutexException] { $locked = $true }
     if (-not $locked) { throw '启动未完成，请稍等片刻后再试。' }
@@ -33,15 +47,28 @@ try {
         $nodePath = Get-FormulaClipNode -ManifestPath (Join-Path $appRoot 'runtime/node-manifest.json') -AppHome $managedHome -ManagedRuntime:$ManagedRuntime
         [Console]::Out.WriteLine('正在启动公式快贴…')
         $serverPath = Join-Path $appRoot 'server.mjs'
-        $logId = 'v' + $appVersion + '-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
-        $child = Start-Process -FilePath $nodePath -ArgumentList ('"' + $serverPath + '"') -WorkingDirectory $appRoot -WindowStyle Hidden -RedirectStandardOutput (Join-Path $runtimeRoot ('server-' + $logId + '.log')) -RedirectStandardError (Join-Path $runtimeRoot ('error-' + $logId + '.log')) -PassThru
-        for ($attempt = 0; $attempt -lt 50; $attempt++) {
-            Start-Sleep -Milliseconds 200
-            $url = Get-RunningApp
+        for ($startAttempt = 0; $startAttempt -lt 2; $startAttempt++) {
+            $logId = 'v' + $appVersion + '-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
+            $errorFile = Join-Path $runtimeRoot ('error-' + $logId + '.log')
+            $outputFile = Join-Path $runtimeRoot ('server-' + $logId + '.log')
+            $child = Start-Process -FilePath $nodePath -ArgumentList ('"' + $serverPath + '"') -WorkingDirectory $appRoot -WindowStyle Hidden -RedirectStandardOutput $outputFile -RedirectStandardError $errorFile -PassThru
+            for ($attempt = 0; $attempt -lt 50; $attempt++) {
+                Start-Sleep -Milliseconds 200
+                $url = Get-RunningApp
+                if ($url) { break }
+                $child.Refresh()
+                if ($child.HasExited) { break }
+            }
             if ($url) { break }
-            if ($child.HasExited) { throw '程序没有成功启动，请查看 .runtime 文件夹里的 error.log。' }
+            if (-not $child.HasExited) { throw ('服务未在等待时间内就绪。' + [Environment]::NewLine + (Get-StartupFailure $errorFile $outputFile)) }
+            if ($startAttempt -eq 0 -and -not $ManagedRuntime) {
+                [Console]::Out.WriteLine('系统运行环境未能启动服务，正在自动修复运行环境…')
+                $nodePath = Get-FormulaClipNode -ManifestPath (Join-Path $appRoot 'runtime/node-manifest.json') -AppHome $managedHome -ManagedRuntime
+                continue
+            }
+            throw (Get-StartupFailure $errorFile $outputFile)
         }
-        if (-not $url) { throw '程序启动较慢，请稍等几秒后重新打开。' }
+        if (-not $url) { throw ('服务未在等待时间内就绪。' + [Environment]::NewLine + (Get-StartupFailure $errorFile $outputFile)) }
     }
     [Console]::Out.WriteLine($url)
     if ($NoOpen) { return }

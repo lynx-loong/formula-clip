@@ -88,6 +88,7 @@ internal sealed class FormulaClipTray : ApplicationContext
             captureStarted = DateTime.UtcNow;
             screenshotRequested = DateTime.UtcNow.AddMilliseconds(220);
             snipLaunched = false;
+            GetAsyncKeyState((int)Keys.Escape);
             capture.Start();
             tray.Text = "公式快贴 · 正在等待本次截图";
             WriteStatus("waiting", null);
@@ -96,7 +97,7 @@ internal sealed class FormulaClipTray : ApplicationContext
 
     private void CheckCapture(object sender, EventArgs args)
     {
-        if ((GetAsyncKeyState((int)Keys.Escape) & 0x8000) != 0 || DateTime.UtcNow - captureStarted > TimeSpan.FromSeconds(90)) { CancelCapture(false); return; }
+        if ((GetAsyncKeyState((int)Keys.Escape) & 0x8001) != 0 || DateTime.UtcNow - captureStarted > TimeSpan.FromSeconds(90)) { CancelCapture(false); return; }
         if (!snipLaunched)
         {
             if (DateTime.UtcNow < screenshotRequested || (GetAsyncKeyState((int)Keys.ControlKey) & 0x8000) != 0 || (GetAsyncKeyState((int)Keys.Menu) & 0x8000) != 0) return;
