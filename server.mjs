@@ -51,7 +51,7 @@ const server = http.createServer(async (req, res) => {
     const allowedHosts = [`127.0.0.1:${port}`, `localhost:${port}`];
     if (!allowedHosts.includes(req.headers.host)) throw new AppError('仅允许从本机访问。', 403);
     const url = new URL(req.url, `http://127.0.0.1:${port}`);
-    if (url.pathname === '/api/health' && req.method === 'GET') return json(res, 200, { app: 'formula-clip', version: '1.0.0' });
+    if (url.pathname === '/api/health' && req.method === 'GET') return json(res, 200, { app: 'formula-clip', version: '1.0.1' });
     if (url.pathname.startsWith('/api/')) {
       const origin = req.headers.origin;
       if (req.headers['x-formula-clip'] !== '1' || (origin && !allowedHosts.some(host => origin === `http://${host}`))) {
