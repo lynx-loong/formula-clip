@@ -50,7 +50,7 @@ internal static class FormulaClipLauncher
                     {
                         result = PrepareAndLaunch(false, managed, delegate(string message)
                         {
-                            form.BeginInvoke((Action)delegate { label.Text = message; });
+                            if (!form.IsDisposed) { try { form.BeginInvoke((Action)delegate { label.Text = message; }); } catch (InvalidOperationException) { } }
                         });
                     }
                     catch (Exception error) { failure = error.Message; SaveError(failure); }
@@ -153,11 +153,18 @@ internal static class FormulaClipLauncher
         start.EnvironmentVariables["PSModulePath"] = Path.Combine(psRoot, "Modules");
         using (Process process = Process.Start(start))
         {
-            Task<string> errors = process.StandardError.ReadToEndAsync();
-            string line;
-            while ((line = process.StandardOutput.ReadLine()) != null) if (!String.IsNullOrWhiteSpace(line)) status(line);
-            process.WaitForExit();
-            if (process.ExitCode != 0) throw new IOException(errors.Result.Trim().Length > 0 ? errors.Result.Trim() : "启动未完成，请检查网络后重新打开。");
+            StringBuilder errors = new StringBuilder();
+            process.OutputDataReceived += delegate(object sender, DataReceivedEventArgs line) { if (!String.IsNullOrWhiteSpace(line.Data)) status(line.Data); };
+            process.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs line) { if (line.Data != null) { lock (errors) { errors.AppendLine(line.Data); } } };
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            // The detached server may inherit a pipe handle. Wait for PowerShell, not pipe EOF.
+            if (!process.WaitForExit(600000)) { process.Kill(); throw new IOException("运行环境准备超时，请检查网络后重新打开。"); }
+            process.CancelOutputRead();
+            process.CancelErrorRead();
+            string failure;
+            lock (errors) { failure = errors.ToString().Trim(); }
+            if (process.ExitCode != 0) throw new IOException(failure.Length > 0 ? failure : "启动未完成，请检查网络后重新打开。");
         }
         return 0;
     }
