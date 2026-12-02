@@ -1,0 +1,20 @@
+{
+  "name": "formula-clip",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "截图转 LaTeX，识别后自动复制。",
+  "license": "MIT",
+  "scripts": {
+    "start": "node server.mjs",
+    "start:env": "node --env-file=.env server.mjs",
+    "test": "node --test",
+    "check:release": "node scripts/check-release.mjs",
+    "pack:release": "node scripts/package-release.mjs"
+  },
+  "repository": { "type": "git", "url": "https://github.com/lynx-loong/formula-clip.git" },
+  "homepage": "https://github.com/lynx-loong/formula-clip#readme",
+  "bugs": { "url": "https://github.com/lynx-loong/formula-clip/issues" },
+  "keywords": ["latex", "ocr", "deepseek", "formula", "clipboard"],
+  "engines": { "node": ">=22" }
+}

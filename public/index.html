@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>公式快贴 · 截图转 LaTeX</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/vendor/katex/katex.min.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="header">
+      <a href="/" class="brand" aria-label="公式快贴首页"><span class="brand-mark" aria-hidden="true">ƒ</span><span>公式快贴<span class="brand-sub">FORMULA CLIP</span></span></a>
+      <div class="header-actions">
+        <span class="connection" id="connection"><span class="dot"></span><span id="connection-text">正在连接</span></span>
+        <button class="icon-button" id="open-settings" title="API 设置" aria-label="API 设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 4 .5-2h4l.5 2 2 .9 1.9-.6 2 3.4-1.4 1.5.2 2.3 1.3 1.5-2 3.4-2-.5-2 1-.5 2h-4l-.5-2-2-1-2 .5-2-3.4 1.3-1.5.2-2.3L3.2 7.7l2-3.4 1.9.6Z" transform="translate(0 1)"/><circle cx="12" cy="11.5" r="3"/></svg></button>
+      </div>
+    </header>
+
+    <main>
+      <div class="intro"><div><p class="eyebrow">从截图到 LaTeX</p><h1>把截图，变成公式<span class="title-dot">。</span></h1><p class="subtitle">拖入一张公式截图，识别后直接粘贴到笔记里。</p></div><span class="intro-shortcut"><kbd>截图</kbd><span>→</span><kbd>粘贴</kbd><span>→</span><kbd class="accent-kbd">完成</kbd></span></div>
+
+      <div id="error-banner" class="error-banner" role="alert" hidden><span id="error-message"></span><button id="dismiss-error" class="plain-button" aria-label="关闭错误提示">×</button></div>
+
+      <div class="workspace">
+        <section class="panel input-panel" aria-labelledby="input-title">
+          <div class="panel-heading"><h2 id="input-title"><span class="step">01</span>公式截图</h2><button id="clear" class="text-button" hidden>清空</button></div>
+          <div id="drop-zone" class="drop-zone" tabindex="0" role="button" aria-label="点击选择公式图片，或拖入、粘贴截图">
+            <div class="drop-empty" id="drop-empty">
+              <div class="upload-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="5" width="22" height="22" rx="5"/><circle cx="12" cy="12" r="2"/><path d="m6 23 6-6 4 4 5-7 6 8"/><path d="M24 2v7M20.5 5.5h7" class="upload-plus"/></svg></div>
+              <p class="drop-title">把公式图片拖到这里</p>
+              <p class="drop-description">或点击选择图片</p>
+              <span class="paste-hint">直接按 <kbd>Ctrl</kbd> + <kbd>V</kbd> 粘贴截图</span>
+            </div>
+            <div id="image-view" class="image-view" hidden><img id="source-image" alt="待识别的公式截图"><span class="image-hover">点击更换图片</span></div>
+            <span class="drop-overlay" aria-hidden="true">松开，开始识别</span>
+          </div>
+          <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+          <div class="image-meta"><span id="image-meta">PNG、JPG、WebP、GIF · 最大 12 MB</span><span id="image-dimensions"></span></div>
+          <div class="input-actions"><button id="paste-image" class="secondary-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H6a2 2 0 0 0-2 2v14h16V6a2 2 0 0 0-2-2h-3"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M8 11h8M8 15h5"/></svg>粘贴截图</button><button id="retry" class="secondary-button" hidden>重新识别</button><button id="cancel" class="secondary-button" hidden>取消识别</button></div>
+          <div class="sample-row"><span>没有截图？</span><button id="try-example" class="text-button">用示例试试 <span aria-hidden="true">↗</span></button></div>
+        </section>
+
+        <section class="panel result-panel" aria-labelledby="result-title">
+          <div class="panel-heading"><h2 id="result-title"><span class="step">02</span>识别结果</h2><span id="result-status" class="result-status" role="status">等待图片</span></div>
+          <div class="format-bar"><span class="small-label">输出格式</span><div class="format-tabs" role="group" aria-label="公式输出格式"><button data-format="inline" class="format-tab active" aria-pressed="true">$ ... $</button><button data-format="display" class="format-tab" aria-pressed="false">$$ ... $$</button><button data-format="raw" class="format-tab" aria-pressed="false">纯 LaTeX</button></div></div>
+          <div class="formula-preview" id="formula-preview" aria-label="公式预览"><div id="preview-empty" class="preview-empty"><span class="preview-symbol" aria-hidden="true">x² + y²</span><span>你的公式将在这里预览</span></div><div id="rendered-formula" hidden></div><div id="loading-preview" class="loading-preview" hidden><span class="spinner"></span><span>正在读取公式里的每一个符号…</span></div></div>
+          <div id="preview-warning" class="preview-warning" hidden>当前公式暂时无法预览，仍可编辑并复制 LaTeX。</div>
+          <div class="source-heading"><label for="latex-source" class="small-label">LATEX 源码</label><span class="edit-hint" id="edit-hint">可直接编辑</span></div>
+          <div class="source-wrap"><textarea id="latex-source" aria-label="LaTeX 源码，可编辑" spellcheck="false" placeholder="识别后，这里会生成 $...$ 格式的公式" disabled></textarea><span id="source-placeholder" class="source-placeholder" aria-hidden="true">等待识别<span class="placeholder-cursor">_</span></span></div>
+          <div class="result-actions"><label class="switch-label"><input type="checkbox" id="auto-copy" checked><span class="switch" aria-hidden="true"></span><span>识别后自动复制</span></label><button id="copy" class="primary-button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/></svg><span id="copy-label">复制公式</span></button></div>
+          <div class="result-foot"><span id="result-meta">默认行内公式，可直接粘贴到 Markdown 笔记</span><span class="copy-shortcut" title="复制公式快捷键">Ctrl + Shift + C</span></div>
+        </section>
+      </div>
+      <footer><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h1m3 0h1m3 0h1M7 13h1m3 0h1m3 0h1M8 16h8"/></svg>截图快捷键 <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd></span><span>少打一点，想多一点。</span></footer>
+    </main>
+  </div>
+
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <form id="settings-form">
+      <div class="dialog-heading"><div><p class="eyebrow">连接你的模型</p><h2 id="settings-title">API 设置</h2></div><button type="button" id="close-settings" class="icon-button" aria-label="关闭设置">×</button></div>
+      <div class="model-info"><span class="model-monogram">D</span><div><strong>DeepSeek V4.1 Flash</strong><span>官方接口 · 图片识别</span></div><span class="model-tag">已选用</span></div>
+      <label for="api-key" class="field-label">API Key</label>
+      <input id="api-key" class="key-input" type="password" placeholder="sk-…" autocomplete="off" spellcheck="false" maxlength="244">
+      <p id="key-status" class="field-help">请填写你自己的 DeepSeek API Key。</p>
+      <p id="settings-message" class="settings-message" role="status"></p>
+      <div class="dialog-actions"><button type="button" id="check-connection" class="secondary-button">测试已保存的连接</button><button type="submit" id="save-settings" class="primary-button">保存设置</button></div>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status" hidden><span class="toast-check" aria-hidden="true">✓</span><span id="toast-message"></span></div>
+</body>
+</html>

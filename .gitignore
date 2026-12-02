@@ -1,0 +1,30 @@
+# Local credentials and runtime state (never publish, even when encrypted)
+.local/
+.runtime/
+.env
+.env.*
+!.env.example
+*.dpapi
+*.dpapi.*
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+secrets*.json
+
+# Dependencies, logs, browser profiles and generated output
+node_modules/
+output/
+.playwright-cli/
+*.log
+*.zip
+coverage/
+Browser/
+
+# Editor / operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
