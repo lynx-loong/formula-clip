@@ -6,6 +6,9 @@ let copyTimer;
 let editTimer;
 let clipboardQueue = Promise.resolve();
 let copyRevision = 0;
+let desktopRevision = 0;
+let desktopPolling = false;
+let desktopWorking = false;
 try {
   state.format = ['inline', 'display', 'raw'].includes(localStorage.getItem('formula-format')) ? localStorage.getItem('formula-format') : 'inline';
   $('auto-copy').checked = localStorage.getItem('formula-auto-copy') !== 'false';
@@ -354,8 +357,43 @@ $('check-connection').addEventListener('click', async () => {
 });
 
 updateOutput();
-api('state').then(result => { state.configured = result.configured; state.keyStorage = result.keyStorage; state.nativeClipboard = result.nativeClipboard; updateConnection(); }).catch(() => {
+api('state').then(result => { state.configured = result.configured; state.keyStorage = result.keyStorage; state.nativeClipboard = result.nativeClipboard; updateConnection(); if (state.nativeClipboard) pollDesktop(); }).catch(() => {
   $('connection-text').textContent = '连接中断';
   showError('本机服务尚未连接，请重新双击启动程序。');
 });
 setInterval(() => { api('ping', {}).catch(() => {}); }, 30000);
+
+async function pollDesktop() {
+  if (!state.nativeClipboard || desktopPolling) return;
+  desktopPolling = true;
+  try {
+    const result = await api(`desktop-state?after=${desktopRevision}`);
+    $('desktop-hint').hidden = !result.running;
+    if (result.running) {
+      $('desktop-hint').textContent = result.hotkeys.paste && result.hotkeys.snip
+        ? '全局快捷键已就绪：截图后 Ctrl+Alt+V 识别，或 Ctrl+Alt+S 框选后自动识别。完成后复制 $...$ 并通知。'
+        : '部分快捷键已被其他软件占用，可通过右下角公式快贴托盘菜单识别截图。';
+    }
+    if (!result.update) return;
+    desktopRevision = result.revision;
+    if (state.busy && !desktopWorking) return;
+    const job = result.update;
+    state.image = job.image;
+    $('source-image').src = job.image;
+    $('image-view').hidden = false; $('drop-empty').hidden = true; $('clear').hidden = false;
+    $('image-meta').textContent = '全局快捷键截图'; $('image-dimensions').textContent = '';
+    if (job.status === 'working') {
+      state.raw = ''; desktopWorking = true; setBusy(true); setStatus('后台识别中', 'busy');
+      $('cancel').hidden = true; showError(''); updateOutput();
+    } else {
+      desktopWorking = false; setBusy(false);
+      if (job.status === 'done') {
+        state.raw = job.latex; state.format = 'inline'; showError(''); updateOutput();
+        setStatus(job.copied ? '已复制' : '识别完成', 'success');
+        $('result-meta').textContent = `${(job.elapsedMs / 1000).toFixed(1)} 秒完成 · ${job.copied ? '已从后台复制' : '请点击复制公式'}`;
+      } else { state.raw = ''; updateOutput(); setStatus('识别失败'); showError(job.error); }
+    }
+  } catch { }
+  finally { desktopPolling = false; }
+}
+setInterval(pollDesktop, 1200);

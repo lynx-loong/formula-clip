@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { readFile, writeFile, mkdir, stat, unlink, rename } from 'node:fs/promises';
 import { AppError, recognizeFormula } from './lib/formula.mjs';
 import { protectKey, unprotectKey, readClipboardImage, writeClipboard } from './lib/windows.mjs';
+import { createDesktopWorkflow } from './lib/desktop-workflow.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const publicRoot = path.join(root, 'public');
@@ -17,6 +18,12 @@ let recognizing = false;
 let lastSeen = Date.now();
 const nativeClipboard = process.platform === 'win32';
 const keyStorage = process.platform === 'win32' ? 'windows-dpapi' : 'session';
+let desktopHeartbeat = 0;
+let desktopHotkeys = { paste: false, snip: false };
+const desktop = createDesktopWorkflow({
+  recognize: (image, signal) => recognizeFormula({ apiKey, dataUrl: image, signal }),
+  copy: (text, sequence) => writeClipboard(text, sequence)
+});
 await mkdir(runtimeRoot, { recursive: true });
 if (!apiKey && keyStorage === 'windows-dpapi') {
   try { apiKey = await unprotectKey(await readFile(keyPath, 'utf8')); }
@@ -52,7 +59,7 @@ const server = http.createServer(async (req, res) => {
     const allowedHosts = [`127.0.0.1:${port}`, `localhost:${port}`];
     if (!allowedHosts.includes(req.headers.host)) throw new AppError('仅允许从本机访问。', 403);
     const url = new URL(req.url, `http://127.0.0.1:${port}`);
-    if (url.pathname === '/api/health' && req.method === 'GET') return json(res, 200, { app: 'formula-clip', version: '1.0.2' });
+    if (url.pathname === '/api/health' && req.method === 'GET') return json(res, 200, { app: 'formula-clip', version: '1.0.3' });
     if (url.pathname.startsWith('/api/')) {
       const origin = req.headers.origin;
       if (req.headers['x-formula-clip'] !== '1' || (origin && !allowedHosts.some(host => origin === `http://${host}`))) {
@@ -60,6 +67,15 @@ const server = http.createServer(async (req, res) => {
       }
       lastSeen = Date.now();
       if (url.pathname === '/api/ping' && req.method === 'POST') return json(res, 200, { ok: true });
+      if (url.pathname === '/api/desktop-heartbeat' && req.method === 'POST') {
+        const body = await jsonBody(req, 4096);
+        desktopHotkeys = { paste: body.paste === true, snip: body.snip === true };
+        desktopHeartbeat = body.active === false ? 0 : Date.now();
+        return json(res, 200, { ok: true });
+      }
+      if (url.pathname === '/api/desktop-state' && req.method === 'GET') {
+        return json(res, 200, { running: Date.now() - desktopHeartbeat < 45000, hotkeys: desktopHotkeys, ...desktop.snapshot(Number(url.searchParams.get('after')) || 0) });
+      }
       if (url.pathname === '/api/state' && req.method === 'GET') {
         return json(res, 200, { configured: Boolean(apiKey), model: 'deepseek-flash', modelLabel: 'DeepSeek V4.1 Flash', keyStorage, nativeClipboard });
       }
@@ -85,9 +101,11 @@ const server = http.createServer(async (req, res) => {
         if (!data.data?.some(model => model.id === 'deepseek-flash')) throw new AppError('账户暂时无法使用 deepseek-flash。', 422);
         return json(res, 200, { ok: true });
       }
-      if (url.pathname === '/api/recognize' && req.method === 'POST') {
-        if (recognizing) throw new AppError('上一张图片仍在识别，请稍等片刻再试。', 429);
+      if (['/api/recognize', '/api/desktop-recognize'].includes(url.pathname) && req.method === 'POST') {
         const body = await jsonBody(req);
+        if (recognizing) throw new AppError('上一张图片仍在识别，请稍等片刻再试。', 429);
+        const fromDesktop = url.pathname === '/api/desktop-recognize';
+        if (fromDesktop && (!nativeClipboard || !Number.isInteger(body.clipboardSequence) || body.clipboardSequence < 0 || body.clipboardSequence > 0xffffffff)) throw new AppError('请通过 Windows 托盘快捷键识别截图。');
         const abort = new AbortController();
         const timeout = setTimeout(() => abort.abort(new Error('timeout')), 60000);
         const onClose = () => { if (!res.writableEnded) abort.abort(); };
@@ -95,7 +113,9 @@ const server = http.createServer(async (req, res) => {
         const started = Date.now();
         recognizing = true;
         try {
-          const result = await recognizeFormula({ apiKey, dataUrl: body.image, signal: abort.signal });
+          const result = fromDesktop
+            ? await desktop.run(body.image, body.clipboardSequence, abort.signal)
+            : await recognizeFormula({ apiKey, dataUrl: body.image, signal: abort.signal });
           return json(res, 200, { ...result, elapsedMs: Date.now() - started });
         } finally {
           recognizing = false;
