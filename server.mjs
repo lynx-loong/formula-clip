@@ -82,7 +82,7 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { ok: true });
       }
       if (url.pathname === '/api/desktop-state' && req.method === 'GET') {
-        return json(res, 200, { running: Date.now() - desktopHeartbeat < 45000, hotkeys: desktopHotkeys, ...desktop.snapshot(Number(url.searchParams.get('after')) || 0) });
+        return json(res, 200, { running: Date.now() - desktopHeartbeat < 45000, hotkeys: desktopHotkeys, outputFormat, ...desktop.snapshot(Number(url.searchParams.get('after')) || 0) });
       }
       if (url.pathname === '/api/state' && req.method === 'GET') {
         return json(res, 200, { configured: Boolean(apiKey), model: 'deepseek-flash', modelLabel: 'DeepSeek V4.1 Flash', keyStorage, nativeClipboard, outputFormat });

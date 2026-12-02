@@ -11,6 +11,7 @@ let desktopPolling = false;
 let desktopWorking = false;
 let formatSaving = Promise.resolve();
 let formatSelection = 0;
+let savingFormat = false;
 try {
   $('auto-copy').checked = localStorage.getItem('formula-auto-copy') !== 'false';
 } catch {}
@@ -299,6 +300,7 @@ for (const tab of document.querySelectorAll('[data-format]')) {
     state.format = tab.dataset.format;
     const selected = state.format;
     const selection = ++formatSelection;
+    savingFormat = true;
     updateOutput();
     $('format-note').textContent = '正在记住格式…';
     formatSaving = formatSaving.catch(() => {}).then(() => api('output-format', { format: selected }));
@@ -310,6 +312,8 @@ for (const tab of document.querySelectorAll('[data-format]')) {
       if (selection !== formatSelection) return;
       $('format-note').textContent = '格式保存失败，请重新选择';
       showError(error.message);
+    } finally {
+      if (selection === formatSelection) savingFormat = false;
     }
     if (state.raw && !state.busy && $('auto-copy').checked) await copyFormula(true);
   });
@@ -371,6 +375,10 @@ async function pollDesktop() {
   desktopPolling = true;
   try {
     const result = await api(`desktop-state?after=${desktopRevision}`);
+    if (!savingFormat && !state.busy && document.activeElement !== $('latex-source') && outputFormats.includes(result.outputFormat) && state.format !== result.outputFormat) {
+      state.format = result.outputFormat;
+      updateOutput();
+    }
     $('desktop-hint').hidden = !result.running;
     if (result.running) {
       $('desktop-hint').textContent = result.hotkeys.paste && result.hotkeys.snip
