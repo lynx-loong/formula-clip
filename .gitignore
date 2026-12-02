@@ -19,6 +19,8 @@ output/
 .playwright-cli/
 *.log
 *.zip
+*.exe
+*.pdb
 coverage/
 Browser/
 

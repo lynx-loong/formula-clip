@@ -27,7 +27,7 @@ for (const file of files) {
   const lower = file.toLowerCase();
   if (/(^|\/)(?:\.local|\.runtime|node_modules|\.playwright-cli|output|browser)(?:\/|$)/i.test(file)
       || /(^|\/)\.env(?:\..*)?$/.test(lower) && file !== '.env.example'
-      || /\.(?:dpapi(?:\..*)?|pem|key|p12|pfx|log|zip)$/i.test(file)
+      || /\.(?:dpapi(?:\..*)?|pem|key|p12|pfx|log|zip|exe|pdb)$/i.test(file)
       || /(^|\/)(?:credentials|secrets)[^/]*\.json$/i.test(file)) {
     issues.push(`${file}: private or generated file`);
     continue;

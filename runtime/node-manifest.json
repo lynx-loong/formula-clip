@@ -1,0 +1,16 @@
+{
+  "version": "24.23.0",
+  "source": "https://nodejs.org/dist/v24.23.0/SHASUMS256.txt",
+  "platforms": {
+    "x64": {
+      "archive": "node-v24.23.0-win-x64.zip",
+      "sha256": "7f8cb5585b380e593928948c25f94dedea987f5f5a8d51fbbf3b2a1511cc8772",
+      "executableSha256": "1a86b01b32f129527aaf4226c334a8f75a0d318fd021c9f05112f3b8bac08c25"
+    },
+    "arm64": {
+      "archive": "node-v24.23.0-win-arm64.zip",
+      "sha256": "aae1d7736df4a9ba8d29aa4e15690b067f3444d19c1988ffddc9edfa7e9fc348",
+      "executableSha256": "b0cb4f8d5abca68fcdca28271d3971b0619e7d395e44141b0171149b8d54e77d"
+    }
+  }
+}

@@ -1,43 +1,38 @@
-公式快贴：第一次使用先看这里
+公式快贴：下载后怎么打开
 
-首次使用：安装 Node.js → 解压程序 → 启动 → 填自己的 API Key → 测试识别。
-当前 ZIP 没有内置 Node.js，也没有附赠 API Key 或 API 额度。
-程序免费开源；识别费用由你自己的 DeepSeek API 账户支付。
+Windows 推荐：
+1. 从发布页 Assets 下载 FormulaClip-v<版本号>-windows.exe。
+2. 双击 EXE。已有 Node.js 22+ 就直接使用；缺少时自动从官网下载、
+   核对校验值并缓存一次。无需手动安装 Node.js，也无需管理员权限。
+3. 等待主窗口打开，点击右上角齿轮，填写自己的 DeepSeek API Key，
+   点击「保存设置」。再打开齿轮，点击「测试已保存的连接」。
+4. 关闭设置，点击「用示例试试」，看到预览和「已复制」即完成验证。
+   示例也会产生一次真实 API 用量，需要自己的账户有可用余额。
+5. 以后直接双击 EXE。用 Win + Shift + S 截图，回到程序 Ctrl + V，
+   识别后回到笔记 Ctrl + V 即可粘贴 $...$。
 
-Windows：
-1. 从 https://nodejs.org/en/download 安装 Node.js LTS，至少 22 版本。
-   下载 Windows Installer（.msi），默认安装并保留添加到 PATH 的选项。
-   安装后重新打开命令提示符，运行 node --version 确认版本。
-2. 将整个 ZIP「全部解压」，进入能看到 package.json 的文件夹。
-   不要在压缩包内部运行，也不要只复制一个启动文件。
-3. 双击 start.cmd。也可双击「启动公式快贴.vbs」静默打开。
-4. 登录 https://platform.deepseek.com/api_keys 创建自己的 API Key，
-   并确认开放平台 API 账户有可用余额。
-5. 点击程序右上角齿轮，填写完整 Key，点击「保存设置」。
-   再次打开齿轮，点击「测试已保存的连接」。
-6. 关闭设置，点击「用示例试试」。看到预览和「已复制」即完成验证。
-   注意：示例也是一次真实的 API 调用，会产生用量。
-7. 日常用 Win + Shift + S 截图，切回程序按 Ctrl + V；
-   识别后切回笔记再按 Ctrl + V，即可粘贴 $...$。
+EXE 是在线启动器：首次缺少运行环境时需访问 nodejs.org。
+环境缓存和加密 Key 保存在当前 Windows 用户的本机应用数据目录，
+更新 EXE 后继续使用，不用重复配置。识别需要访问 DeepSeek API。
+程序不附赠 API Key 或 API 额度，API 费用由自己的 DeepSeek 账户支付。
 
-配置完成后，下次在同一 Windows 账户和文件夹内双击 start.cmd 即可，
-无需重复安装 Node.js 或填写 Key。
+如果你下载的是源码 ZIP：
+将整个 ZIP 全部解压，双击 start.cmd 或「启动公式快贴.vbs」。
+它们同样会在缺少 Node.js 时自动准备；源码 Key 保存在项目内 .local。
+不要在压缩包内部运行，也不要只拿走启动文件。
 
 macOS / Linux：
-安装 Node.js 22 或更新版本，解压后在项目目录的终端运行 npm start，
-打开实际输出的本机网址，再在设置里填自己的 Key。
-使用期间保留终端；结束时按 Ctrl + C。
-这些系统的 Key 默认只在本次运行中保留，重启服务需重新填写。
+安装 Node.js 22 或更新版本，完整解压 ZIP，在项目目录运行 npm start，
+打开输出的本机网址，再在设置中填自己的 Key。使用期间保留终端，
+结束时按 Ctrl + C。这些系统的 Key 默认只在本次服务运行中保留。
 macOS 粘贴使用 Command + V。
 
-无需安装 Git、Python、Docker，也不需要运行 npm install。
-普通使用者无需修改源码或配置文件。不要直接打开 public/index.html。
+运行环境下载失败：确认能访问 nodejs.org 后重新打开；
+也可以手动安装官网 Node.js 22 或更新版本，再双击启动。
+无需 Git、Python、Docker，也无需运行 npm install。
 
-双击没反应：进入项目文件夹，在地址栏输入 cmd 并回车，运行 npm start，
-根据提示排错，或打开显示的本机网址使用。Node.js 找不到时先检查安装。
-
-详细步骤、常见问题与可选配置：同目录「使用说明.md」和 README.md。
-在线说明：https://github.com/lynx-loong/formula-clip/blob/main/使用说明.md
+获取自己的 Key：https://platform.deepseek.com/api_keys
 最新下载：https://github.com/lynx-loong/formula-clip/releases/latest
+详细步骤与常见问题：同目录「使用说明.md」和 README.md。
 
-不要分享自己的 Key，或 .local、.runtime、填写后的 .env。
+不要分享自己的 Key、.local、.runtime 或填写后的 .env。

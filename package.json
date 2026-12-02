@@ -1,6 +1,6 @@
 {
   "name": "formula-clip",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "type": "module",
   "description": "截图转 LaTeX，识别后自动复制。",
@@ -10,7 +10,8 @@
     "start:env": "node --env-file=.env server.mjs",
     "test": "node --test",
     "check:release": "node scripts/check-release.mjs",
-    "pack:release": "node scripts/package-release.mjs"
+    "pack:release": "node scripts/package-release.mjs",
+    "build:windows": "node scripts/build-windows.mjs"
   },
   "repository": { "type": "git", "url": "https://github.com/lynx-loong/formula-clip.git" },
   "homepage": "https://github.com/lynx-loong/formula-clip#readme",

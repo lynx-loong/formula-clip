@@ -16,6 +16,7 @@ test('a clean copy starts from a different directory with no credentials or fixe
   for (const name of ['server.mjs', 'lib', 'public']) await cp(path.join(root, name), path.join(app, name), { recursive: true });
   const env = { ...process.env, FORMULA_CLIP_PORT: '0' };
   delete env.DEEPSEEK_API_KEY;
+  delete env.FORMULA_CLIP_DATA_DIR;
   const child = spawn(process.execPath, [path.join(app, 'server.mjs')], { cwd: temp, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   let errors = '';
   child.stderr.on('data', data => { errors += data; });
