@@ -40,6 +40,8 @@ try {
   if(!response.ok) throw new Error('Local credential saving failed');
   const ciphertext=await readFile(path.join(home,'.local','key.dpapi'),'utf8');
   if(ciphertext.includes(placeholder)) throw new Error('Credential was saved without encryption');
+  const formatResponse=await fetch(`${info.url}/api/output-format`,{method:'POST',headers,body:JSON.stringify({format:'boxed'})});
+  if(!formatResponse.ok) throw new Error('Output format could not be saved');
   const pid=info.pid;
   await launch();
   if(info.pid !== pid) throw new Error('Second launch started a duplicate server');
@@ -48,7 +50,8 @@ try {
   await launch();
   const restarted=await (await fetch(`${info.url}/api/state`,{headers})).json();
   if(!restarted.configured) throw new Error('Saved credential was not loaded after restart');
-  const report={version:metadata.version,emptyInitialKey:true,executableWorksOutsideProject:true,encryptedLocalKey:true,secondLaunchReusesServer:true,keySurvivesRestart:true,managedRuntime:process.argv.includes('--managed-runtime')};
+  if(restarted.outputFormat!=='boxed') throw new Error('Boxed format was not preserved after restart');
+  const report={version:metadata.version,emptyInitialKey:true,executableWorksOutsideProject:true,encryptedLocalKey:true,secondLaunchReusesServer:true,keySurvivesRestart:true,boxedFormatSurvivesRestart:true,managedRuntime:process.argv.includes('--managed-runtime')};
   await writeFile(path.join(root,'output','windows-smoke.json'),JSON.stringify(report,null,2));
   console.log(JSON.stringify(report));
 } finally {

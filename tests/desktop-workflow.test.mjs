@@ -48,3 +48,15 @@ test('failed recognition publishes a useful error and allows the next request', 
   fail=false;
   assert.equal((await workflow.run('new-image',2)).copied,true);
 });
+
+test('a desktop job uses the selected output format and retains raw editable LaTeX', async () => {
+  const copied = [];
+  const workflow = createDesktopWorkflow({ recognize: async () => ({latex:'\\frac{1}{2}'}), copy: async text => { copied.push(text); return true; } });
+  const boxed = await workflow.run('image',1,undefined,'boxed');
+  assert.equal(copied[0], '$\\boxed{\\frac{1}{2}}$');
+  assert.equal(boxed.latex,'\\frac{1}{2}');
+  assert.equal(boxed.format,'boxed');
+  await workflow.run('image',2,undefined,'display');
+  await workflow.run('image',3,undefined,'raw');
+  assert.deepEqual(copied.slice(1),['$$\n\\frac{1}{2}\n$$','\\frac{1}{2}']);
+});

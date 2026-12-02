@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/vendor/katex/katex.min.css">
   <link rel="stylesheet" href="/style.css">
   <script defer src="/vendor/katex/katex.min.js"></script>
-  <script defer src="/app.js"></script>
+  <script type="module" src="/app.js"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -48,7 +48,8 @@
 
         <section class="panel result-panel" aria-labelledby="result-title">
           <div class="panel-heading"><h2 id="result-title"><span class="step">02</span>识别结果</h2><span id="result-status" class="result-status" role="status">等待图片</span></div>
-          <div class="format-bar"><span class="small-label">输出格式</span><div class="format-tabs" role="group" aria-label="公式输出格式"><button data-format="inline" class="format-tab active" aria-pressed="true">$ ... $</button><button data-format="display" class="format-tab" aria-pressed="false">$$ ... $$</button><button data-format="raw" class="format-tab" aria-pressed="false">纯 LaTeX</button></div></div>
+          <div class="format-bar"><span class="small-label">输出格式</span><div class="format-tabs" role="group" aria-label="公式输出格式"><button data-format="inline" class="format-tab active" aria-pressed="true">$ ... $</button><button data-format="display" class="format-tab" aria-pressed="false">$$ ... $$</button><button data-format="raw" class="format-tab" aria-pressed="false">纯 LaTeX</button><button data-format="boxed" class="format-tab" aria-pressed="false" title="复制为 $\boxed{...}$">boxed 带框</button></div></div>
+          <p id="format-note" class="format-note" role="status">已记住格式，截图快捷键也会使用</p>
           <div class="formula-preview" id="formula-preview" aria-label="公式预览"><div id="preview-empty" class="preview-empty"><span class="preview-symbol" aria-hidden="true">x² + y²</span><span>你的公式将在这里预览</span></div><div id="rendered-formula" hidden></div><div id="loading-preview" class="loading-preview" hidden><span class="spinner"></span><span>正在读取公式里的每一个符号…</span></div></div>
           <div id="preview-warning" class="preview-warning" hidden>当前公式暂时无法预览，仍可编辑并复制 LaTeX。</div>
           <div class="source-heading"><label for="latex-source" class="small-label">LATEX 源码</label><span class="edit-hint" id="edit-hint">可直接编辑</span></div>

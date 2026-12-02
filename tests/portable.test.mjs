@@ -38,6 +38,7 @@ test('a clean copy starts from a different directory with no credentials or fixe
   const stateResponse = await fetch(`${url}/api/state`, { headers });
   const state = await stateResponse.json();
   assert.equal(state.configured, false);
+  assert.equal(state.outputFormat, 'inline');
   assert.equal(state.keyStorage, process.platform === 'win32' ? 'windows-dpapi' : 'session');
   assert.equal(state.nativeClipboard, process.platform === 'win32');
   assert.ok(!JSON.stringify(state).includes('apiKey'));
@@ -55,5 +56,12 @@ test('a clean copy starts from a different directory with no credentials or fixe
   assert.equal(response.status, 401);
   assert.match((await response.json()).error, /API Key/);
   await assert.rejects(access(path.join(app, '.local')));
+  const invalid = await fetch(`${url}/api/output-format`, { method: 'POST', headers, body: JSON.stringify({ format: 'unknown' }) });
+  assert.equal(invalid.status, 400);
+  const selected = await fetch(`${url}/api/output-format`, { method: 'POST', headers, body: JSON.stringify({ format: 'boxed' }) });
+  assert.equal(selected.status, 200);
+  assert.equal((await (await fetch(`${url}/api/state`, {headers})).json()).outputFormat, 'boxed');
+  assert.deepEqual(JSON.parse(await readFile(path.join(app,'.local/preferences.json'),'utf8')), {outputFormat:'boxed'});
+  await assert.rejects(access(path.join(app,'.local/key.dpapi')));
   assert.equal(errors, '');
 });

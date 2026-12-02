@@ -14,3 +14,5 @@ dialog{width:min(430px,calc(100% - 32px));border:1px solid var(--line);border-ra
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 .formula-preview .katex{font-size:1.4em}.formula-preview .katex .katex{font-size:1em}textarea{font-size:13px}
 .desktop-hint{font-size:11px;line-height:1.9;color:#70809d;margin:-8px 0 18px;padding:10px 14px;border:1px solid #e1e7f8;background:#f0f3fc;border-radius:9px}
+.format-bar{flex-wrap:wrap}.format-tabs{max-width:100%;flex-wrap:wrap}.format-note{font-size:9px;line-height:1.7;color:#9ba6b8;margin:-10px 0 14px}
+@media(max-width:640px){.format-bar{flex-direction:column;align-items:stretch}.format-tabs{width:100%;justify-content:space-between}.format-tab{padding:5px 7px}}

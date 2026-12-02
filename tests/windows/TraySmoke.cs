@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -18,6 +19,7 @@ internal static class TraySmoke
     private static string home;
     private static string report;
     private static string preview;
+    private static string url;
     private static int stage;
     private static DateTime deadline;
     private static IntPtr foreground;
@@ -31,7 +33,7 @@ internal static class TraySmoke
     [STAThread]
     private static int Main(string[] args)
     {
-        home = args[0]; report = args[2]; preview = args[3];
+        home = args[0]; url = args[1]; report = args[2]; preview = args[3];
         Application.EnableVisualStyles();
         tray = new FormulaClipTray(home, args[1], Guid.NewGuid().ToString("N"), delegate { }, delegate { }, true);
         System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 80 };
@@ -71,6 +73,14 @@ internal static class TraySmoke
         return (string)new JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string, object>>(text)["status"];
     }
     private static int Requests() { return File.Exists(Path.Combine(home,"requests.txt")) ? Int32.Parse(File.ReadAllText(Path.Combine(home,"requests.txt"))) : 0; }
+    private static void SetBoxedFormat()
+    {
+        HttpWebRequest request=(HttpWebRequest)WebRequest.Create(url+"/api/output-format");
+        request.Proxy=null;request.Method="POST";request.ContentType="application/json";request.Headers["X-Formula-Clip"]="1";
+        byte[] bytes=Encoding.UTF8.GetBytes("{\"format\":\"boxed\"}");request.ContentLength=bytes.Length;
+        using(Stream stream=request.GetRequestStream())stream.Write(bytes,0,bytes.Length);
+        using(WebResponse response=request.GetResponse()){}
+    }
     private static void Tick()
     {
         if (DateTime.UtcNow > deadline) throw new TimeoutException("Tray test stage " + stage);
@@ -134,7 +144,13 @@ internal static class TraySmoke
             if (!copiedDifferentImage && Requests() == 5) { Image(true); copiedDifferentImage = true; }
             if (Status() != "done") return;
             Assert(copiedDifferentImage && Clipboard.ContainsImage(),"Different screenshot was overwritten");
-            File.WriteAllText(report,new JavaScriptSerializer().Serialize(new {ok=true,registeredHotkeys=true,recognitionAndCopy=true,singleRequestForRepeatedTrigger=true,completionNoticeVisible=true,noticeDoesNotTakeFocus=true,newClipboardPreserved=true,failedRequestDoesNotOverwrite=true,cancelDoesNotSubmit=true,newScreenshotAutomaticallyRecognized=true,sameImageRefreshCopied=true,differentImagePreserved=true}));
+            SetBoxedFormat();
+            Image();hotkey.Invoke(tray,new object[]{1});stage=6;
+        }
+        else if(stage==6 && Status()=="copied")
+        {
+            Assert(Clipboard.GetText()=="$\\boxed{x^2}$","Global shortcut ignored the selected boxed format");
+            File.WriteAllText(report,new JavaScriptSerializer().Serialize(new {ok=true,registeredHotkeys=true,recognitionAndCopy=true,singleRequestForRepeatedTrigger=true,completionNoticeVisible=true,noticeDoesNotTakeFocus=true,newClipboardPreserved=true,failedRequestDoesNotOverwrite=true,cancelDoesNotSubmit=true,newScreenshotAutomaticallyRecognized=true,sameImageRefreshCopied=true,differentImagePreserved=true,boxedShortcutCopied=true}));
             completed = true; tray.ExitThread();
         }
     }

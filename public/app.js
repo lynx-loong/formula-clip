@@ -1,4 +1,4 @@
-'use strict';
+import { outputFormats, formatLatex, formulaBody, editedLatex } from './formats.mjs';
 const $ = id => document.getElementById(id);
 const state = { configured: false, keyStorage: 'session', nativeClipboard: false, image: '', raw: '', format: 'inline', busy: false, controller: null, imageNumber: 0 };
 let toastTimer;
@@ -9,8 +9,9 @@ let copyRevision = 0;
 let desktopRevision = 0;
 let desktopPolling = false;
 let desktopWorking = false;
+let formatSaving = Promise.resolve();
+let formatSelection = 0;
 try {
-  state.format = ['inline', 'display', 'raw'].includes(localStorage.getItem('formula-format')) ? localStorage.getItem('formula-format') : 'inline';
   $('auto-copy').checked = localStorage.getItem('formula-auto-copy') !== 'false';
 } catch {}
 
@@ -61,21 +62,7 @@ function setBusy(busy) {
 }
 
 function output() {
-  if (!state.raw) return '';
-  if (state.format === 'display') return `$$\n${state.raw}\n$$`;
-  if (state.format === 'raw') return state.raw;
-  return `$${state.raw}$`;
-}
-
-function stripDelimiters(value) {
-  let result = value.trim();
-  for (let i = 0; i < 4; i++) {
-    if (result.startsWith('$$') && result.endsWith('$$')) result = result.slice(2, -2).trim();
-    else if (result.startsWith('$') && result.endsWith('$') && result.length > 1) result = result.slice(1, -1).trim();
-    else if ((result.startsWith('\\[') && result.endsWith('\\]')) || (result.startsWith('\\(') && result.endsWith('\\)'))) result = result.slice(2, -2).trim();
-    else break;
-  }
-  return result;
+  return formatLatex(state.raw, state.format);
 }
 
 function renderPreview() {
@@ -85,9 +72,9 @@ function renderPreview() {
   if (!state.raw || state.busy) return;
   try {
     if (!window.katex) throw new Error('renderer unavailable');
-    window.katex.render(state.raw, $('rendered-formula'), { displayMode: true, throwOnError: true, trust: false, strict: 'ignore', maxExpand: 1000, maxSize: 20, output: 'htmlAndMathml' });
+    window.katex.render(formulaBody(state.raw, state.format), $('rendered-formula'), { displayMode: true, throwOnError: true, trust: false, strict: 'ignore', maxExpand: 1000, maxSize: 20, output: 'htmlAndMathml' });
   } catch {
-    $('rendered-formula').textContent = state.raw;
+    $('rendered-formula').textContent = formulaBody(state.raw, state.format);
     $('preview-warning').hidden = false;
   }
 }
@@ -310,8 +297,20 @@ document.addEventListener('keydown', event => {
 for (const tab of document.querySelectorAll('[data-format]')) {
   tab.addEventListener('click', async () => {
     state.format = tab.dataset.format;
-    try { localStorage.setItem('formula-format', state.format); } catch {}
+    const selected = state.format;
+    const selection = ++formatSelection;
     updateOutput();
+    $('format-note').textContent = '正在记住格式…';
+    formatSaving = formatSaving.catch(() => {}).then(() => api('output-format', { format: selected }));
+    try {
+      await formatSaving;
+      if (selection !== formatSelection) return;
+      $('format-note').textContent = '已记住格式，截图快捷键也会使用';
+    } catch (error) {
+      if (selection !== formatSelection) return;
+      $('format-note').textContent = '格式保存失败，请重新选择';
+      showError(error.message);
+    }
     if (state.raw && !state.busy && $('auto-copy').checked) await copyFormula(true);
   });
 }
@@ -319,7 +318,7 @@ $('auto-copy').addEventListener('change', () => {
   try { localStorage.setItem('formula-auto-copy', String($('auto-copy').checked)); } catch {}
 });
 $('latex-source').addEventListener('input', () => {
-  state.raw = stripDelimiters($('latex-source').value);
+  state.raw = editedLatex($('latex-source').value, state.format);
   $('source-placeholder').hidden = Boolean(state.raw);
   $('copy').disabled = !state.raw;
   setStatus('已编辑');
@@ -357,7 +356,11 @@ $('check-connection').addEventListener('click', async () => {
 });
 
 updateOutput();
-api('state').then(result => { state.configured = result.configured; state.keyStorage = result.keyStorage; state.nativeClipboard = result.nativeClipboard; updateConnection(); if (state.nativeClipboard) pollDesktop(); }).catch(() => {
+api('state').then(result => {
+  state.configured = result.configured; state.keyStorage = result.keyStorage; state.nativeClipboard = result.nativeClipboard;
+  if (formatSelection === 0 && outputFormats.includes(result.outputFormat)) state.format = result.outputFormat;
+  updateOutput(); updateConnection(); if (state.nativeClipboard) pollDesktop();
+}).catch(() => {
   $('connection-text').textContent = '连接中断';
   showError('本机服务尚未连接，请重新双击启动程序。');
 });
@@ -371,7 +374,7 @@ async function pollDesktop() {
     $('desktop-hint').hidden = !result.running;
     if (result.running) {
       $('desktop-hint').textContent = result.hotkeys.paste && result.hotkeys.snip
-        ? '全局快捷键已就绪：截图后 Ctrl+Alt+V 识别，或 Ctrl+Alt+S 框选后自动识别。完成后复制 $...$ 并通知。'
+        ? '全局快捷键已就绪：Ctrl+Alt+V 识别截图，Ctrl+Alt+S 框选后自动识别。完成后按所选格式复制并通知。'
         : '部分快捷键已被其他软件占用，可通过右下角公式快贴托盘菜单识别截图。';
     }
     if (!result.update) return;
@@ -388,7 +391,7 @@ async function pollDesktop() {
     } else {
       desktopWorking = false; setBusy(false);
       if (job.status === 'done') {
-        state.raw = job.latex; state.format = 'inline'; showError(''); updateOutput();
+        state.raw = job.latex; showError(''); updateOutput();
         setStatus(job.copied ? '已复制' : '识别完成', 'success');
         $('result-meta').textContent = `${(job.elapsedMs / 1000).toFixed(1)} 秒完成 · ${job.copied ? '已从后台复制' : '请点击复制公式'}`;
       } else { state.raw = ''; updateOutput(); setStatus('识别失败'); showError(job.error); }

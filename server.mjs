@@ -5,6 +5,7 @@ import { readFile, writeFile, mkdir, stat, unlink, rename } from 'node:fs/promis
 import { AppError, recognizeFormula } from './lib/formula.mjs';
 import { protectKey, unprotectKey, readClipboardImage, writeClipboard } from './lib/windows.mjs';
 import { createDesktopWorkflow } from './lib/desktop-workflow.mjs';
+import { outputFormats } from './public/formats.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const publicRoot = path.join(root, 'public');
@@ -12,8 +13,11 @@ const dataRoot = process.env.FORMULA_CLIP_DATA_DIR ? path.resolve(process.env.FO
 const privateRoot = path.join(dataRoot, '.local');
 const runtimeRoot = path.join(dataRoot, '.runtime');
 const keyPath = path.join(privateRoot, 'key.dpapi');
+const preferencesPath = path.join(privateRoot, 'preferences.json');
 const runtimePath = path.join(runtimeRoot, 'server.json');
 let apiKey = process.env.DEEPSEEK_API_KEY || '';
+let outputFormat = 'inline';
+let preferencesQueue = Promise.resolve();
 let recognizing = false;
 let lastSeen = Date.now();
 const nativeClipboard = process.platform === 'win32';
@@ -25,6 +29,10 @@ const desktop = createDesktopWorkflow({
   copy: (text, sequence, image) => writeClipboard(text, sequence, image)
 });
 await mkdir(runtimeRoot, { recursive: true });
+try {
+  const preferences = JSON.parse(await readFile(preferencesPath, 'utf8'));
+  if (outputFormats.includes(preferences.outputFormat)) outputFormat = preferences.outputFormat;
+} catch {}
 if (!apiKey && keyStorage === 'windows-dpapi') {
   try { apiKey = await unprotectKey(await readFile(keyPath, 'utf8')); }
   catch (error) { if (error.code !== 'ENOENT') console.error('无法读取已保存的 Key，可在设置中重新保存。'); }
@@ -48,7 +56,7 @@ function json(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8' };
+const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8' };
 
 const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -59,7 +67,7 @@ const server = http.createServer(async (req, res) => {
     const allowedHosts = [`127.0.0.1:${port}`, `localhost:${port}`];
     if (!allowedHosts.includes(req.headers.host)) throw new AppError('仅允许从本机访问。', 403);
     const url = new URL(req.url, `http://127.0.0.1:${port}`);
-    if (url.pathname === '/api/health' && req.method === 'GET') return json(res, 200, { app: 'formula-clip', version: '1.0.4' });
+    if (url.pathname === '/api/health' && req.method === 'GET') return json(res, 200, { app: 'formula-clip', version: '1.0.5' });
     if (url.pathname.startsWith('/api/')) {
       const origin = req.headers.origin;
       if (req.headers['x-formula-clip'] !== '1' || (origin && !allowedHosts.some(host => origin === `http://${host}`))) {
@@ -77,7 +85,22 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { running: Date.now() - desktopHeartbeat < 45000, hotkeys: desktopHotkeys, ...desktop.snapshot(Number(url.searchParams.get('after')) || 0) });
       }
       if (url.pathname === '/api/state' && req.method === 'GET') {
-        return json(res, 200, { configured: Boolean(apiKey), model: 'deepseek-flash', modelLabel: 'DeepSeek V4.1 Flash', keyStorage, nativeClipboard });
+        return json(res, 200, { configured: Boolean(apiKey), model: 'deepseek-flash', modelLabel: 'DeepSeek V4.1 Flash', keyStorage, nativeClipboard, outputFormat });
+      }
+      if (url.pathname === '/api/output-format' && req.method === 'POST') {
+        const body = await jsonBody(req, 4096);
+        if (!outputFormats.includes(body.format)) throw new AppError('请选择有效的公式输出格式。');
+        preferencesQueue = preferencesQueue.catch(() => {}).then(async () => {
+          try {
+            await mkdir(privateRoot, { recursive: true });
+            const temporary = preferencesPath + '.tmp';
+            await writeFile(temporary, JSON.stringify({ outputFormat: body.format }), { mode: 0o600 });
+            await rename(temporary, preferencesPath);
+            outputFormat = body.format;
+          } catch { throw new AppError('输出格式未能保存，请重试。', 500); }
+        });
+        await preferencesQueue;
+        return json(res, 200, { ok: true, outputFormat });
       }
       if (url.pathname === '/api/settings' && req.method === 'POST') {
         const body = await jsonBody(req, 4096);
@@ -114,7 +137,7 @@ const server = http.createServer(async (req, res) => {
         recognizing = true;
         try {
           const result = fromDesktop
-            ? await desktop.run(body.image, body.clipboardSequence, abort.signal)
+            ? await desktop.run(body.image, body.clipboardSequence, abort.signal, outputFormat)
             : await recognizeFormula({ apiKey, dataUrl: body.image, signal: abort.signal });
           return json(res, 200, { ...result, elapsedMs: Date.now() - started });
         } finally {
