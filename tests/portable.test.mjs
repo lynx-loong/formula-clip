@@ -13,7 +13,7 @@ test('a clean copy starts from a different directory with no credentials or fixe
   const temp = await mkdtemp(path.join(tmpdir(), 'formula-clip-portable-'));
   const app = path.join(temp, 'folder with spaces 公式');
   await mkdir(app);
-  for (const name of ['server.mjs', 'lib', 'public']) await cp(path.join(root, name), path.join(app, name), { recursive: true });
+  for (const name of ['package.json', 'server.mjs', 'lib', 'public']) await cp(path.join(root, name), path.join(app, name), { recursive: true });
   const env = { ...process.env, FORMULA_CLIP_PORT: '0' };
   delete env.DEEPSEEK_API_KEY;
   delete env.FORMULA_CLIP_DATA_DIR;
@@ -35,6 +35,8 @@ test('a clean copy starts from a different directory with no credentials or fixe
     });
   });
   const headers = { 'X-Formula-Clip': '1', 'Content-Type': 'application/json' };
+  const { version } = JSON.parse(await readFile(path.join(app, 'package.json'), 'utf8'));
+  assert.deepEqual(await (await fetch(`${url}/api/health`)).json(), { app: 'formula-clip', version });
   const stateResponse = await fetch(`${url}/api/state`, { headers });
   const state = await stateResponse.json();
   assert.equal(state.configured, false);

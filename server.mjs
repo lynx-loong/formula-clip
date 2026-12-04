@@ -8,6 +8,7 @@ import { createDesktopWorkflow } from './lib/desktop-workflow.mjs';
 import { outputFormats } from './public/formats.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
+const { version } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 const publicRoot = path.join(root, 'public');
 const dataRoot = process.env.FORMULA_CLIP_DATA_DIR ? path.resolve(process.env.FORMULA_CLIP_DATA_DIR) : root;
 const privateRoot = path.join(dataRoot, '.local');
@@ -67,7 +68,7 @@ const server = http.createServer(async (req, res) => {
     const allowedHosts = [`127.0.0.1:${port}`, `localhost:${port}`];
     if (!allowedHosts.includes(req.headers.host)) throw new AppError('仅允许从本机访问。', 403);
     const url = new URL(req.url, `http://127.0.0.1:${port}`);
-    if (url.pathname === '/api/health' && req.method === 'GET') return json(res, 200, { app: 'formula-clip', version: '1.0.5' });
+    if (url.pathname === '/api/health' && req.method === 'GET') return json(res, 200, { app: 'formula-clip', version });
     if (url.pathname.startsWith('/api/')) {
       const origin = req.headers.origin;
       if (req.headers['x-formula-clip'] !== '1' || (origin && !allowedHosts.some(host => origin === `http://${host}`))) {

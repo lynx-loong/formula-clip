@@ -26,8 +26,8 @@ function Get-StartupFailure([string]$ErrorFile, [string]$OutputFile) {
     $detail = ''
     foreach ($file in @($ErrorFile, $OutputFile)) {
         if (Test-Path -LiteralPath $file) {
-            $content = [IO.File]::ReadAllText($file)
-            if ($content.Trim()) { $detail += $content.Trim() + [Environment]::NewLine }
+            $content = Get-Content -LiteralPath $file -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
+            if ($content -and $content.Trim()) { $detail += $content.Trim() + [Environment]::NewLine }
         }
     }
     $detail = $detail -replace 'sk-[A-Za-z0-9_-]{10,}', '[REDACTED]'

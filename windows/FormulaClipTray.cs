@@ -40,7 +40,7 @@ internal sealed class FormulaClipTray : ApplicationContext
     [DllImport("user32.dll")] private static extern uint GetClipboardSequenceNumber();
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
 
-    public FormulaClipTray(string dataHome, string address, string identity, Action openWindow, Action<string> onError, bool quiet)
+    public FormulaClipTray(string dataHome, string address, string identity, Action openWindow, Action<string> onError, bool quiet, Icon icon = null)
     {
         home = dataHome; url = address; open = openWindow; saveError = onError;
         window = new HotkeyWindow(HandleHotkey, delegate { ExitThread(); });
@@ -54,7 +54,7 @@ internal sealed class FormulaClipTray : ApplicationContext
         menu.Items.Add("取消等待截图", null, delegate { CancelCapture(false); });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("退出后台快捷键", null, delegate { ExitThread(); });
-        tray = new NotifyIcon { Icon = SystemIcons.Application, Text = "公式快贴 · Ctrl+Alt+V 识别截图", ContextMenuStrip = menu, Visible = true };
+        tray = new NotifyIcon { Icon = icon ?? SystemIcons.Application, Text = "公式快贴 · Ctrl+Alt+V 识别截图", ContextMenuStrip = menu, Visible = true };
         tray.DoubleClick += delegate { open(); };
         showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\FormulaClip-Show-" + identity);
         reopen = new System.Windows.Forms.Timer { Interval = 300 };

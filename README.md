@@ -6,7 +6,7 @@
 
 ## 下载后能直接用吗？
 
-**Windows：下载 EXE → 双击打开 → 填写自己的 DeepSeek API Key。** 缺少 Node.js 时会自动从官网下载、校验并缓存运行环境，无需手动安装或管理员权限。以后双击同一个 EXE 即可使用。
+**Windows：下载 EXE → 双击打开 → 填写自己的 DeepSeek API Key。** 缺少 Node.js 时会自动从官网下载、校验并缓存运行环境，无需手动安装或管理员权限。首次打开后可以在开始菜单搜索「公式快贴」，或把它固定到任务栏。
 
 EXE 是带启动界面的在线启动器，包含本项目的公开程序文件；首次缺少运行环境时需要联网下载一次，后续复用本机缓存。程序不附赠 API Key 或 API 额度；识别时由你自己的 DeepSeek 账户支付 API 费用。
 
@@ -16,7 +16,7 @@ EXE 是带启动界面的在线启动器，包含本项目的公开程序文件�
 | Node.js | Windows 自动准备；macOS / Linux 手动安装 22 或更新版本 |
 | DeepSeek API Key | 在 DeepSeek 开放平台自行创建，账户需有可用 API 余额 |
 | 网络 | 识别时访问 DeepSeek；首次自动下载运行环境还需访问 nodejs.org |
-| 其他软件 | 无需 Git、Python、Docker，也不需要运行 `npm install` |
+| 其他软件 | Windows 的独立窗口使用系统 WebView2 运行时。如果系统缺少它，程序会提供微软官方下载入口。无需 Git、Python、Docker，也不需要运行 `npm install` |
 
 **从这里开始：** [下载最新版本](https://github.com/lynx-loong/formula-clip/releases/latest)，Windows 选择 `FormulaClip-v<版本号>-windows.exe`。详见 [逐步配置与常见问题](使用说明.md)。
 
@@ -35,11 +35,13 @@ EXE 是带启动界面的在线启动器，包含本项目的公开程序文件�
 ### Windows
 
 1. 打开 [最新发布页](https://github.com/lynx-loong/formula-clip/releases/latest)，在 **Assets** 中下载 **`FormulaClip-v<版本号>-windows.exe`**，保存到自己方便找到的位置。
-2. 双击 EXE。首次会显示准备进度；已有 Node.js 22+ 会直接使用，缺少时自动从 Node.js 官网下载校验。无需解压、运行安装向导或修改环境变量。
+2. 双击 EXE。已有 Node.js 22+ 会直接使用，缺少时自动从 Node.js 官网下载校验。程序会创建「公式快贴」开始菜单入口，无需解压、运行安装向导或修改环境变量。
 3. 等待「公式快贴」窗口打开，看到右上角「请设置 API Key」是正常状态。
 4. 登录 [DeepSeek 开放平台的 API Keys 页面](https://platform.deepseek.com/api_keys)，创建并复制自己的 API Key。在小窗口右上角点击齿轮，粘贴到「API Key」，点击「保存设置」。Key 是开放平台生成的密钥，不是登录密码。
 5. 再次打开齿轮，点击「测试已保存的连接」。连接成功后关闭设置，点击「用示例试试」，看到公式预览和「已复制」即完成验证。**示例识别也会消耗你的 API 额度。**
 6. 按 **Win + Shift + S** 截图，回到窗口按 **Ctrl + V**；识别后去笔记中粘贴。
+
+在任务栏右键蓝色 **ƒ 公式快贴** 图标，选「固定到任务栏」。之后点击图标即可打开或唤回主窗口。更新时从托盘退出旧版，再双击新版 EXE，原来的任务栏入口会继续打开同一位置的程序。
 
 ### 不切窗口：全局截图快捷键（Windows EXE）
 
@@ -56,7 +58,7 @@ EXE 是带启动界面的在线启动器，包含本项目的公开程序文件�
 
 只会在你按下快捷键或使用托盘菜单时读取图片；不会自动上传平时复制的图片。主窗口关闭后，EXE 继续在托盘运行；需要停止快捷键时，右键托盘选择「退出后台快捷键」。不自动随开机启动。快捷键被占用时会提示，可使用托盘右键菜单。源码 ZIP / 浏览器模式保留原有拖图与粘贴操作，不提供这些全局快捷键。
 
-EXE 将程序缓存和加密 Key 保存在当前用户的 `%LOCALAPPDATA%/FormulaClip`，更新 EXE 后可复用 Key。界面的绿点表示已配置 Key，完整识别是否可用以示例测试为准。窗口优先使用 Microsoft Edge 应用模式；没有 Edge 时使用默认浏览器。
+EXE 将启动程序、缓存和加密 Key 保存在当前用户的 `%LOCALAPPDATA%/FormulaClip`，更新 EXE 后可复用 Key。界面的绿点表示已配置 Key，完整识别是否可用以示例测试为准。
 
 如果选择源码 ZIP，完整解压后双击 `start.cmd` 或 `启动公式快贴.vbs`，同样会在缺少 Node.js 时自动下载。源码模式的 Key 仍保存在项目内的 `.local`。EXE 与源码 ZIP 的配置互相独立。
 
@@ -138,7 +140,7 @@ npm run pack:release
 npm run build:windows
 ```
 
-测试使用模拟 API，不需要 Key。`check:release` 检查 Git 暂存区，拒绝凭据文件、疑似真实令牌、个人绝对路径和运行产物。`pack:release` 扫描已提交的版本，再通过 `git archive` 生成 ZIP 和 SHA-256 校验文件；未跟踪的个人配置不会打入发布包。`build:windows` 在 Windows 上用系统 .NET Framework 编译器构建 EXE，嵌入同一份已扫描 ZIP；可运行 `node scripts/smoke-windows.mjs` 检查首次无 Key、重复启动和重启后凭据读取。加 `--managed-runtime` 可实际验证运行环境自动下载，需要联网。
+测试使用模拟 API，不需要 Key。`check:release` 检查 Git 暂存区，拒绝凭据文件、疑似真实令牌、个人绝对路径和运行产物。`pack:release` 扫描已提交的版本，再通过 `git archive` 生成 ZIP 和 SHA-256 校验文件；未跟踪的个人配置不会打入发布包。`build:windows` 在 Windows 上用系统 .NET Framework 编译器构建 EXE，嵌入同一份已扫描 ZIP。首次构建会从 NuGet 下载并校验固定版本的 WebView2 SDK。可运行 `node scripts/smoke-windows.mjs` 检查首次无 Key、重复启动和重启后凭据读取。加 `--managed-runtime` 可实际验证运行环境自动下载，需要联网。
 
 默认端口为 `17329`，冲突时自动选择可用端口。可通过 `FORMULA_CLIP_PORT` 修改，设为 `0` 可自动分配。Windows EXE 托盘运行时保持服务可用；退出托盘并关闭所有界面后，服务在约 10 分钟空闲后退出。终端启动时也可用 **Ctrl + C** 结束。
 

@@ -4,6 +4,7 @@ using System.Drawing;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -14,46 +15,131 @@ using System.Web.Script.Serialization;
 internal static class FormulaClipLauncher
 {
     private static readonly Assembly CurrentAssembly = Assembly.GetExecutingAssembly();
-    private static string preparedRoot;
-    private static string preparedAddress;
+
+    [DllImport("user32.dll")]
+    private static extern bool AllowSetForegroundWindow(int processId);
 
     [STAThread]
     private static int Main(string[] args)
     {
-        if (Array.IndexOf(args, "--no-open") >= 0) return Run(args);
-        string identity = Sha256(Encoding.UTF8.GetBytes(Path.GetFullPath(AppHome()).ToLowerInvariant())).Substring(0, 16);
-        using (Mutex mutex = new Mutex(false, "Local\\FormulaClip-Tray-" + identity))
-        {
-            bool owns = false;
-            try
-            {
-                try { owns = mutex.WaitOne(0); } catch (AbandonedMutexException) { owns = true; }
-                if (!owns)
-                {
-                    try { using (EventWaitHandle show = EventWaitHandle.OpenExisting("Local\\FormulaClip-Show-" + identity)) show.Set(); } catch (WaitHandleCannotBeOpenedException) { }
-                    return 0;
-                }
-                return Run(args);
-            }
-            finally { if (owns) mutex.ReleaseMutex(); }
-        }
-    }
-
-    private static int Run(string[] args)
-    {
-        bool noOpen = Array.IndexOf(args, "--no-open") >= 0;
         bool managed = Array.IndexOf(args, "--managed-runtime") >= 0;
-        if (noOpen)
+        bool background = Array.IndexOf(args, "--background") >= 0;
+        if (Array.IndexOf(args, "--no-open") >= 0)
         {
-            try { return PrepareAndLaunch(true, managed, delegate(string text) { }); }
+            try { PrepareServer(managed, delegate { }); return 0; }
             catch (Exception error) { SaveError(error.Message); return 1; }
         }
+
+        string home = AppHome();
+        string identity = Sha256(Encoding.UTF8.GetBytes(Path.GetFullPath(home).ToLowerInvariant())).Substring(0, 16);
+        string installed = null;
+        using (Mutex mutex = new Mutex(false, "Local\\FormulaClip-Tray-" + identity))
+        using (EventWaitHandle show = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\FormulaClip-Show-" + identity))
+        {
+            bool owns;
+            try { owns = mutex.WaitOne(0); } catch (AbandonedMutexException) { owns = true; }
+            if (!owns)
+            {
+                if (!background)
+                {
+                    TransferActivation(home);
+                    show.Set();
+                }
+                return 0;
+            }
+            try
+            {
+                if (String.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FORMULA_CLIP_HOME")))
+                {
+                    string target = Path.Combine(home, "FormulaClip.exe");
+                    if (!String.Equals(Application.ExecutablePath, target, StringComparison.OrdinalIgnoreCase))
+                    {
+                        FormulaClipShortcut.Install(Application.ExecutablePath, target);
+                        installed = target;
+                    }
+                    else
+                    {
+                        try { FormulaClipShortcut.CreateStartMenuEntry(target); }
+                        catch (Exception error) { SaveError(error.Message); }
+                    }
+                }
+                if (installed == null)
+                {
+                    AppDomain.CurrentDomain.AssemblyResolve += ResolveWebViewAssembly;
+                    return Run(home, identity, managed, background);
+                }
+            }
+            catch (Exception error) { return ShowStartupError(error); }
+            finally { mutex.ReleaseMutex(); }
+        }
+
+        // Start from the stable path so Windows groups the window with the same shortcut after upgrades.
+        try
+        {
+            ProcessStartInfo start = new ProcessStartInfo(installed)
+            {
+                WorkingDirectory = home,
+                Arguments = (background ? "--background " : "") + (managed ? "--managed-runtime" : ""),
+                UseShellExecute = false
+            };
+            using (Process process = Process.Start(start)) { }
+            return 0;
+        }
+        catch (Exception error) { return ShowStartupError(error); }
+    }
+
+    private static void TransferActivation(string home)
+    {
+        try
+        {
+            string info = File.ReadAllText(Path.Combine(home, ".runtime", "desktop.json"));
+            var tray = new JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string, object>>(info);
+            AllowSetForegroundWindow((int)tray["pid"]);
+        }
+        catch { }
+    }
+
+    private static int ShowStartupError(Exception error)
+    {
+        SaveError(error.Message);
+        MessageBox.Show(error.Message, "公式快贴启动未完成", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        return 1;
+    }
+
+    private static int Run(string home, string identity, bool managed, bool background)
+    {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        int result = 1;
+        using (Icon icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath))
+        {
+            string address = PrepareWithProgress(managed, icon);
+            if (address == null) return 1;
+            FormulaClipWindow window = null;
+            Action open = delegate
+            {
+                if (window == null || window.IsDisposed) window = new FormulaClipWindow(home, address, icon, SaveError);
+                window.Open();
+            };
+            try
+            {
+                using (FormulaClipTray context = new FormulaClipTray(home, address, identity, open, SaveError, background, icon))
+                {
+                    if (!background) open();
+                    Application.Run(context);
+                }
+            }
+            finally { if (window != null) window.Dispose(); }
+        }
+        return 0;
+    }
+
+    private static string PrepareWithProgress(bool managed, Icon icon)
+    {
+        string address = null;
         using (Form form = new Form())
         {
             form.Text = "公式快贴";
+            form.Icon = icon;
             form.ClientSize = new Size(490, 150);
             form.FormBorderStyle = FormBorderStyle.FixedDialog;
             form.MaximizeBox = false;
@@ -72,7 +158,7 @@ internal static class FormulaClipLauncher
                     string failure = null;
                     try
                     {
-                        result = PrepareAndLaunch(true, managed, delegate(string message)
+                        address = PrepareServer(managed, delegate(string message)
                         {
                             if (!form.IsDisposed) { try { form.BeginInvoke((Action)delegate { label.Text = message; }); } catch (InvalidOperationException) { } }
                         });
@@ -87,32 +173,24 @@ internal static class FormulaClipLauncher
             };
             Application.Run(form);
         }
-        if (result == 0)
-        {
-            bool background = Array.IndexOf(args, "--background") >= 0;
-            string identity = Sha256(Encoding.UTF8.GetBytes(Path.GetFullPath(AppHome()).ToLowerInvariant())).Substring(0, 16);
-            using (FormulaClipTray context = new FormulaClipTray(AppHome(), preparedAddress, identity, OpenWindow, SaveError, background))
-            {
-                if (!background) OpenWindow();
-                Application.Run(context);
-            }
-        }
-        return result;
+        return address;
     }
 
-    private static void OpenWindow()
+    private static Assembly ResolveWebViewAssembly(object sender, ResolveEventArgs args)
     {
-        try
+        string name = new AssemblyName(args.Name).Name;
+        if (name != "Microsoft.Web.WebView2.Core" && name != "Microsoft.Web.WebView2.WinForms") return null;
+        return Assembly.Load(ReadBinaryResource("FormulaClip.WebView2." + name + ".dll"));
+    }
+
+    internal static byte[] ReadBinaryResource(string name)
+    {
+        using (Stream stream = CurrentAssembly.GetManifestResourceStream(name))
+        using (MemoryStream data = new MemoryStream())
         {
-            string psRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "WindowsPowerShell", "v1.0");
-            ProcessStartInfo start = new ProcessStartInfo(Path.Combine(psRoot, "powershell.exe"));
-            start.Arguments = "-NoLogo -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + Path.Combine(preparedRoot, "launch.ps1") + "\" -Silent";
-            start.WorkingDirectory = preparedRoot; start.UseShellExecute = false; start.CreateNoWindow = true;
-            start.EnvironmentVariables["FORMULA_CLIP_DATA_DIR"] = AppHome();
-            start.EnvironmentVariables["PSModulePath"] = Path.Combine(psRoot, "Modules");
-            Process.Start(start).Dispose();
+            stream.CopyTo(data);
+            return data.ToArray();
         }
-        catch { MessageBox.Show("无法打开主窗口，请退出托盘后重新启动公式快贴。", "公式快贴"); }
     }
 
     private static string AppHome()
@@ -134,14 +212,12 @@ internal static class FormulaClipLauncher
         using (SHA256 hash = SHA256.Create()) return BitConverter.ToString(hash.ComputeHash(data)).Replace("-", "").ToLowerInvariant();
     }
 
-    private static int PrepareAndLaunch(bool noOpen, bool managed, Action<string> status)
+    private static string PrepareServer(bool managed, Action<string> status)
     {
         string home = AppHome();
         string version = ResourceText("FormulaClip.Version");
         string expected = ResourceText("FormulaClip.PayloadHash");
-        byte[] payload;
-        using (Stream stream = CurrentAssembly.GetManifestResourceStream("FormulaClip.Payload"))
-        using (MemoryStream memory = new MemoryStream()) { stream.CopyTo(memory); payload = memory.ToArray(); }
+        byte[] payload = ReadBinaryResource("FormulaClip.Payload");
         if (Sha256(payload) != expected) throw new InvalidDataException("程序文件校验失败，请从 GitHub 重新下载公式快贴。");
         string parent = Path.Combine(home, "app");
         string target = Path.Combine(parent, "v" + version + "-" + expected.Substring(0, 12));
@@ -190,7 +266,7 @@ internal static class FormulaClipLauncher
         string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         string psRoot = Path.Combine(windows, "System32", "WindowsPowerShell", "v1.0");
         ProcessStartInfo start = new ProcessStartInfo(Path.Combine(psRoot, "powershell.exe"));
-        start.Arguments = "-NoLogo -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + Path.Combine(target, "launch.ps1") + "\" -Silent" + (noOpen ? " -NoOpen" : "") + (managed ? " -ManagedRuntime" : "");
+        start.Arguments = "-NoLogo -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + Path.Combine(target, "launch.ps1") + "\" -Silent -NoOpen" + (managed ? " -ManagedRuntime" : "");
         start.WorkingDirectory = target;
         start.UseShellExecute = false;
         start.CreateNoWindow = true;
@@ -215,12 +291,11 @@ internal static class FormulaClipLauncher
             lock (errors) { failure = errors.ToString().Trim(); }
             if (process.ExitCode != 0) throw new IOException(failure.Length > 0 ? failure : "启动未完成，请检查网络后重新打开。");
         }
-        preparedRoot = target;
         var info = new JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string, object>>(File.ReadAllText(Path.Combine(home, ".runtime", "server.json")));
-        preparedAddress = (string)info["url"];
+        string preparedAddress = (string)info["url"];
         Uri address;
         if (!Uri.TryCreate(preparedAddress, UriKind.Absolute, out address) || address.Scheme != "http" || address.Host != "127.0.0.1") throw new IOException("本机服务地址不正确，请重新启动。");
-        return 0;
+        return preparedAddress;
     }
 
     private static void SaveError(string message)
