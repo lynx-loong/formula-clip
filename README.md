@@ -142,7 +142,7 @@ npm run build:windows
 
 默认端口为 `17329`，冲突时自动选择可用端口。可通过 `FORMULA_CLIP_PORT` 修改，设为 `0` 可自动分配。Windows EXE 托盘运行时保持服务可用；退出托盘并关闭所有界面后，服务在约 10 分钟空闲后退出。终端启动时也可用 **Ctrl + C** 结束。
 
-GitHub Actions 在 Windows、macOS、Linux 的 Node.js 22 / 24 环境运行测试和发布扫描。其他系统的原生窗口和剪贴板集成未提供；浏览器模式的实际兼容性取决于系统与浏览器。
+GitHub Actions 在 Windows、macOS、Linux 的 Node.js 22 / 24 环境运行测试和发布扫描；macOS 使用明确的 `macos-15-intel` 机器标签。Windows EXE 在独立任务中完成测试、发布扫描、构建、启动与托盘验证后提供构建产物，不等待 macOS 机器分配。其他系统的原生窗口和剪贴板集成未提供；浏览器模式的实际兼容性取决于系统与浏览器。
 
 ## 开源许可
 
